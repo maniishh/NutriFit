@@ -5,6 +5,7 @@
  */
 
 const cron = require('node-cron');
+const mongoose = require('mongoose');
 const Reminder = require('../models/Reminder');
 const emailService = require('../utils/emailService');
 
@@ -55,6 +56,8 @@ function calculateNextScheduled(time, days, frequency) {
  * Called every minute by the cron schedule.
  */
 async function checkAndSendReminders() {
+  if (mongoose.connection.readyState !== 1) return;
+
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
   console.log(`⏰ Checking reminders at ${now.toLocaleTimeString()}`);
 

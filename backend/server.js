@@ -24,21 +24,29 @@ const app = express();
 
 // Security middleware
 app.use(helmet());
+const normalizeOrigin = (url) => url.trim().replace(/\/+$/, '');
+
+const envAllowedOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  'http://localhost:5174', // Vite sometimes switches to this if 5173 is busy
+  'https://nutri-fit-blond.vercel.app',
+  ...envAllowedOrigins
+];
+
 const corsOptions = {
   origin: function (origin, callback) {
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
 
-    // Define allowed origins
-    const allowedOrigins = [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'http://localhost:3000',
-      'http://localhost:5174', // Vite sometimes switches to this if 5173 is busy
-      process.env.FRONTEND_URL
-    ];
-
-    if (allowedOrigins.indexOf(origin) !== -1 || !origin) {
+    const normalizedOrigin = normalizeOrigin(origin);
+    if (allowedOrigins.includes(normalizedOrigin)) {
       callback(null, true);
     } else {
       console.log('Blocked by CORS:', origin); // Helps debug
