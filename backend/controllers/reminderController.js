@@ -8,6 +8,7 @@ const createReminder = async (req, res) => {
     const userId = req.user.id;
     const { type, title, description, time, days, frequency, preferences } = req.body;
 
+    const isDemo = Boolean(req.user?.isDemo);
     const reminder = new Reminder({
       userId,
       type,
@@ -16,7 +17,9 @@ const createReminder = async (req, res) => {
       time,
       days: days || [],
       frequency: frequency || 'daily',
-      preferences: preferences || { email: true, push: true }
+      preferences: isDemo
+        ? { ...(preferences || { push: true }), email: false }
+        : (preferences || { email: true, push: true })
     });
 
     // Calculate next scheduled time
@@ -166,6 +169,12 @@ const sendTestReminder = async (req, res) => {
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (user.isDemo) {
+      return res.status(403).json({
+        message: 'Email delivery is disabled in Demo Mode. Create an account to receive email reminders.'
+      });
     }
 
     // Send test email

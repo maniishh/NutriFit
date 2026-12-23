@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 require('./cron/reminderCron'); // Reminder cron job
+const { runCleanup: runDemoCleanup } = require('./cron/demoCleanupCron'); // Expired demo session cleanup
 
 // Import routes
 const authRoutes = require('./routes/authRoutes');
@@ -55,12 +56,6 @@ app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
 
 // Rate limiting configuration
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // Limit each IP to 20 auth-related requests per window
-  message: 'Too many login attempts, please try again after 15 minutes.'
-});
-
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 200, // Limit each IP to 200 requests per window
@@ -80,7 +75,6 @@ let isMongoConnected = false;
 const connectToMongoDB = async () => {
   try {
     const mongoUri = process.env.MONGODB_URI;
-    console.log(mongoUri)
 
     await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 5000,
@@ -120,7 +114,7 @@ const requireDatabase = (req, res, next) => {
 };
 
 // Routes with database requirement check
-app.use('/api/auth', requireDatabase, authLimiter, authRoutes);
+app.use('/api/auth', requireDatabase, apiLimiter, authRoutes);
 app.use('/api/diet', requireDatabase, apiLimiter, dietRoutes);
 app.use('/api/exercise', requireDatabase, apiLimiter, exerciseRoutes);
 app.use('/api/chat', requireDatabase, apiLimiter, chatRoutes);
@@ -169,6 +163,7 @@ const startServer = async () => {
 
     if (isMongoConnected) {
       console.log('MongoDB connection verified before startup');
+      runDemoCleanup().catch(() => {});
     } else {
       console.log('Note: Server started without database connection');
       console.log("To connect to MongoDB, ensure it's running or update MONGODB_URI in .env");

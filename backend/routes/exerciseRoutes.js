@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { auth } = require('../middleware/auth');
 const {
   generateExercisePlan,
@@ -26,7 +27,15 @@ const logRequest = (req, res, next) => {
 router.use(auth);
 router.use(logRequest);
 
-router.post('/generate', generateExercisePlan);
+const demoAiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skip: (req) => !req.user?.isDemo,
+  keyGenerator: (req) => req.user?.id?.toString(),
+  message: { message: 'Demo AI limit reached (10 requests per 15 min). Create a free account for unlimited access!' }
+});
+
+router.post('/generate', demoAiLimiter, generateExercisePlan);
 router.post('/create', createPlan);
 router.get('/', getExercisePlans);
 router.get('/library', getExerciseLibrary);

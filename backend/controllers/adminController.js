@@ -6,8 +6,9 @@ const Reminder = require('../models/Reminder');
 
 const getDashboardStats = async (req, res) => {
   try {
-    const totalUsers = await User.countDocuments();
-    const activeUsers = await User.countDocuments({ isActive: true });
+    const realUserFilter = { isDemo: { $ne: true } };
+    const totalUsers = await User.countDocuments(realUserFilter);
+    const activeUsers = await User.countDocuments({ ...realUserFilter, isActive: true });
     const totalDietPlans = await DietPlan.countDocuments();
     const totalExercisePlans = await ExercisePlan.countDocuments();
     const totalHealthRecords = await HealthRecord.countDocuments();
@@ -16,6 +17,7 @@ const getDashboardStats = async (req, res) => {
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);
     const recentRegistrations = await User.countDocuments({
+      ...realUserFilter,
       createdAt: { $gte: weekAgo }
     });
 
@@ -23,6 +25,7 @@ const getDashboardStats = async (req, res) => {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const activeInLast30Days = await User.countDocuments({
+      ...realUserFilter,
       lastLogin: { $gte: thirtyDaysAgo }
     });
 
@@ -67,7 +70,7 @@ const getAllUsers = async (req, res) => {
 
     console.log('Fetching users with params:', { page, limit, search, isActive, role }); // Debug log
 
-    let query = {};
+    let query = { isDemo: { $ne: true } };
     
     // Build search query
     if (search) {
@@ -265,7 +268,7 @@ const getAnalytics = async (req, res) => {
     // User growth
     const userGrowth = await User.aggregate([
       {
-        $match: { createdAt: { $gte: startDate } }
+        $match: { isDemo: { $ne: true }, createdAt: { $gte: startDate } }
       },
       {
         $group: {
@@ -278,6 +281,9 @@ const getAnalytics = async (req, res) => {
 
     // Popular fitness goals
     const fitnessGoals = await User.aggregate([
+      {
+        $match: { isDemo: { $ne: true } }
+      },
       {
         $group: {
           _id: "$healthProfile.fitnessGoal",

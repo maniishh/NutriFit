@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { deleteDemoSession } = require('../utils/demoSeed');
 
 const auth = async (req, res, next) => {
   try {
@@ -18,6 +19,14 @@ const auth = async (req, res, next) => {
 
     if (!user.isActive) {
       return res.status(401).json({ message: 'Account is deactivated' });
+    }
+
+    if (user.isDemo && user.demoExpiresAt && user.demoExpiresAt <= new Date()) {
+      await deleteDemoSession(user._id).catch(() => {});
+      return res.status(401).json({
+        message: 'Your demo session has expired. Start a new guest session to continue exploring.',
+        demoExpired: true
+      });
     }
 
     req.user = user;
@@ -59,8 +68,12 @@ const adminAuth = async (req, res, next) => {
       return res.status(401).json({ message: 'Account is deactivated' });
     }
 
-    if (user.role !== 'admin') {
-      return res.status(403).json({ message: 'Admin access required' });
+    if (user.isDemo || user.role !== 'admin') {
+      return res.status(403).json({
+        message: user.isDemo
+          ? 'Admin access is not available in Demo Mode'
+          : 'Admin access required'
+      });
     }
 
     // Attach user to request

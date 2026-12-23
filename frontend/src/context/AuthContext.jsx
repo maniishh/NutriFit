@@ -15,6 +15,7 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [demoRefreshKey, setDemoRefreshKey] = useState(0);
 
   useEffect(() => {
     checkAuth();
@@ -33,6 +34,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      sessionStorage.removeItem('nutrifit_demo_banner_dismissed');
     } finally {
       setLoading(false);
     }
@@ -46,6 +48,7 @@ export const AuthProvider = ({ children }) => {
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.removeItem('nutrifit_demo_banner_dismissed');
       setUser(user);
       
       if (user.role === 'admin') {
@@ -53,10 +56,52 @@ export const AuthProvider = ({ children }) => {
       } else {
         toast.success('Welcome back!');
       }
-      return true;
+      return { success: true };
     } catch (error) {
       console.error('Login error:', error);
-      toast.error('Invalid email or password');
+      const message = error.response?.data?.message || 'Invalid email or password';
+      toast.error(message);
+      return { success: false, message };
+    }
+  };
+
+  const demoLogin = async () => {
+    try {
+      const response = await authAPI.demoLogin();
+      const { token, user: demoUser } = response.data;
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(demoUser));
+      sessionStorage.removeItem('nutrifit_demo_banner_dismissed');
+      setUser(demoUser);
+      setDemoRefreshKey((prev) => prev + 1);
+
+      toast.success(
+        "You're exploring NutriFit in Demo Mode. Your changes are temporary and won't affect real accounts.",
+        { duration: 6000 }
+      );
+      return { success: true };
+    } catch (error) {
+      console.error('Demo login error:', error);
+      const message =
+        error.response?.data?.message ||
+        'Unable to start guest demo right now. Please try again.';
+      toast.error(message);
+      return { success: false, message };
+    }
+  };
+
+  const resetDemo = async () => {
+    try {
+      const response = await authAPI.resetDemo();
+      const updatedUser = response.data.user;
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      setDemoRefreshKey((prev) => prev + 1);
+      toast.success('Demo data has been reset to its original sample state!');
+      return true;
+    } catch (error) {
+      console.error('Reset demo error:', error);
       return false;
     }
   };
@@ -68,20 +113,38 @@ export const AuthProvider = ({ children }) => {
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.removeItem('nutrifit_demo_banner_dismissed');
       setUser(user);
       
       toast.success('Account created successfully!');
       return true;
     } catch (error) {
+      const message = error.response?.data?.message || 'Registration failed. Please check your details.';
+      toast.error(message);
       return false;
     }
   };
 
-  const logout = () => {
+  const clearSession = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    sessionStorage.removeItem('nutrifit_demo_banner_dismissed');
     setUser(null);
-    toast.success('Logged out successfully');
+  };
+
+  const logout = async ({ silent = false } = {}) => {
+    const wasDemo = Boolean(user?.isDemo);
+    if (wasDemo) {
+      try {
+        await authAPI.demoLogout();
+      } catch (_) {
+        // Proceed with local logout even if cleanup request fails
+      }
+    }
+    clearSession();
+    if (!silent) {
+      toast.success(wasDemo ? 'Exited Demo Mode' : 'Logged out successfully');
+    }
   };
 
   const updateUser = (updatedUser) => {
@@ -93,11 +156,15 @@ export const AuthProvider = ({ children }) => {
     user,
     loading,
     login,
+    demoLogin,
+    resetDemo,
     register,
     logout,
     updateUser,
+    demoRefreshKey,
     isAuthenticated: !!user,
-    isAdmin: user?.role === 'admin',
+    isDemo: !!user?.isDemo,
+    isAdmin: user?.role === 'admin' && !user?.isDemo,
   };
 
   return (

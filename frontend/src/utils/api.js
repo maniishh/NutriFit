@@ -33,15 +33,23 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const message = error.response?.data?.message || 'An error occurred';
+    const requestUrl = error.config?.url || '';
+    const isAuthAttempt =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/demo-login') ||
+      requestUrl.includes('/auth/register');
     
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !isAuthAttempt) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/login';
-      toast.error('Session expired. Please login again.');
+      sessionStorage.removeItem('nutrifit_demo_banner_dismissed');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+      toast.error(error.response?.data?.demoExpired ? message : 'Session expired. Please login again.');
     } else if (error.response?.status >= 500) {
-      toast.error('Server error. Please try again later.');
-    } else {
+      toast.error(error.response?.data?.message || 'Server error. Please try again later.');
+    } else if (!isAuthAttempt) {
       toast.error(message);
     }
     
@@ -55,6 +63,9 @@ export default api;
 export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
+  demoLogin: () => api.post('/auth/demo-login'),
+  resetDemo: () => api.post('/auth/demo-reset'),
+  demoLogout: () => api.post('/auth/demo-logout'),
   getProfile: () => api.get('/auth/profile'),
   updateProfile: (data) => api.put('/auth/profile', data),
   changePassword: (data) => api.post('/auth/change-password', data),

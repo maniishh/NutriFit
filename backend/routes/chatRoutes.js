@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { auth } = require('../middleware/auth');
 const {
   chatWithAI,
@@ -32,7 +33,15 @@ router.use((req, res, next) => {
   next();
 });
 
-router.post('/message', chatWithAI);
+const demoAiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skip: (req) => !req.user?.isDemo,
+  keyGenerator: (req) => req.user?.id?.toString(),
+  message: { message: 'Demo AI limit reached (10 requests per 15 min). Create a free account for unlimited access!' }
+});
+
+router.post('/message', demoAiLimiter, chatWithAI);
 router.get('/suggestions', getQuickSuggestions);
 router.get('/history', getChatHistory);
 

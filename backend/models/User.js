@@ -95,6 +95,22 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  isDemo: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  demoSessionId: {
+    type: String,
+    default: null,
+    sparse: true,
+    index: true
+  },
+  demoExpiresAt: {
+    type: Date,
+    default: null,
+    index: true
+  },
   lastLogin: Date,
   profilePicture: String,
   preferences: {

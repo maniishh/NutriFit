@@ -2,14 +2,16 @@ import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Mail, Lock, Activity } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, Activity, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/UI/Button';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { login, isAuthenticated } = useAuth();
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState('');
+  const { login, demoLogin, isAuthenticated } = useAuth();
 
   const { register, handleSubmit, formState: { errors } } = useForm();
 
@@ -18,14 +20,28 @@ const Login = () => {
   }
 
   const onSubmit = async (data) => {
+    if (loading || demoLoading) return;
+    setDemoError('');
     setLoading(true);
-    const success = await login(data);
+    await login(data);
     setLoading(false);
-    // Navigation is handled by the AuthContext
   };
 
+  const handleDemoLogin = async () => {
+    if (loading || demoLoading) return;
+    setDemoError('');
+    setDemoLoading(true);
+    const result = await demoLogin();
+    if (!result?.success) {
+      setDemoError(result?.message || 'Unable to start guest demo right now. Please try again.');
+    }
+    setDemoLoading(false);
+  };
+
+  const isBusy = loading || demoLoading;
+
   return (
-    <div className="h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -56,6 +72,7 @@ const Login = () => {
                 </div>
                 <input
                   type="email"
+                  disabled={isBusy}
                   {...register('email', {
                     required: 'Email is required',
                     pattern: {
@@ -63,7 +80,7 @@ const Login = () => {
                       message: 'Invalid email address'
                     }
                   })}
-                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm disabled:opacity-60"
                   placeholder="your@email.com"
                 />
               </div>
@@ -83,10 +100,11 @@ const Login = () => {
                 </div>
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  disabled={isBusy}
                   {...register('password', {
                     required: 'Password is required'
                   })}
-                  className="w-full pl-9 pr-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full pl-9 pr-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm disabled:opacity-60"
                   placeholder="Enter your password"
                 />
                 <button
@@ -109,6 +127,7 @@ const Login = () => {
             <Button
               type="submit"
               loading={loading}
+              disabled={isBusy}
               className="w-full py-2"
               size="md"
             >
@@ -116,7 +135,52 @@ const Login = () => {
             </Button>
           </form>
 
-          <div className="mt-4 text-center">
+          {/* OR Divider */}
+          <div className="relative my-5">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-200" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase tracking-wider">
+              <span className="bg-white px-3 text-gray-400 font-medium">or</span>
+            </div>
+          </div>
+
+          {/* One-Click Demo Login */}
+          <div>
+            <motion.button
+              type="button"
+              onClick={handleDemoLogin}
+              disabled={isBusy}
+              whileHover={{ scale: isBusy ? 1 : 1.02 }}
+              whileTap={{ scale: isBusy ? 1 : 0.98 }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border-2 border-purple-500/80 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 text-purple-700 font-semibold text-sm shadow-sm hover:from-blue-600 hover:to-purple-600 hover:text-white hover:border-transparent hover:shadow-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {demoLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  <span>Preparing your demo...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Explore NutriFit as Guest</span>
+                </>
+              )}
+            </motion.button>
+            <p className="text-center text-xs text-gray-500 mt-2">
+              Experience your personalized fitness journey without signing up.
+            </p>
+            {demoError && (
+              <div
+                role="alert"
+                className="mt-2.5 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 text-center"
+              >
+                {demoError}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 text-center">
             <p className="text-gray-600 text-sm">
               Don't have an account?{' '}
               <Link

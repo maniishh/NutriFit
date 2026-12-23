@@ -2,16 +2,19 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 class GeminiAI {
   constructor() {
-    if (!process.env.GEMINI_API_KEY) {
-      throw new Error('GEMINI_API_KEY environment variable is not set');
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+      this.model = null;
+      console.warn('⚠️  GEMINI_API_KEY is not configured. AI features will return an unavailable error until configured.');
+      return;
     }
     try {
-      this.genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      this.model = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+      this.genAI = new GoogleGenerativeAI(apiKey);
+      this.model = this.genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite" });
       console.log('GeminiAI initialized successfully');
     } catch (error) {
+      this.model = null;
       console.error('Error initializing GeminiAI:', error);
-      throw new Error('Failed to initialize GeminiAI');
     }
   }
 
@@ -20,6 +23,11 @@ class GeminiAI {
    * Retries up to maxRetries times with exponential backoff.
    */
   async generateWithRetry(prompt, maxRetries = 3) {
+    if (!this.model) {
+      const err = new Error('AI service is not configured. Please set a valid GEMINI_API_KEY in backend/.env.');
+      err.statusCode = 503;
+      throw err;
+    }
     let lastError;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {

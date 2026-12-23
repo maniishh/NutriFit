@@ -75,6 +75,9 @@ async function checkAndSendReminders() {
       console.warn(`⚠️  Reminder ${reminder._id} has no associated user — skipping.`);
       continue;
     }
+    if (reminder.userId.isDemo) {
+      continue;
+    }
 
     try {
       await emailService.sendReminderEmail(reminder.userId, reminder);

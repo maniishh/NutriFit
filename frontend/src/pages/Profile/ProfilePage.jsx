@@ -21,7 +21,7 @@ import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import { toast } from 'react-hot-toast';
 
 const ProfilePage = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, isDemo } = useAuth();
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [profileData, setProfileData] = useState({
@@ -84,17 +84,36 @@ const ProfilePage = () => {
   const updateProfile = async () => {
     setLoading(true);
     try {
-      const response = await authAPI.updateProfile(profileData);
+      const payload = isDemo
+        ? {
+            healthProfile: profileData.healthProfile,
+            preferences: {
+              ...profileData.preferences,
+              notifications: {
+                ...profileData.preferences.notifications,
+                email: false
+              }
+            }
+          }
+        : profileData;
+      const response = await authAPI.updateProfile(payload);
       updateUser(response.data.user);
       toast.success('Profile updated successfully!');
     } catch (error) {
-      toast.error('Failed to update profile');
+      if (!error.response?.data?.message) {
+        toast.error('Failed to update profile');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const changePassword = async () => {
+    if (isDemo) {
+      toast.error('Password changes are disabled in Demo Mode.');
+      return;
+    }
+
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       toast.error('New passwords do not match');
       return;
@@ -351,6 +370,11 @@ const ProfilePage = () => {
                 </div>
 
                 <div className="space-y-4 md:space-y-6">
+                  {isDemo && (
+                    <div className="rounded-lg bg-purple-50 border border-purple-200 px-3.5 py-2.5 text-xs sm:text-sm text-purple-800">
+                      Account identity fields are protected in Demo Mode. You can still experiment with your Health Profile and Preferences temporarily.
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
            
 
@@ -361,11 +385,12 @@ const ProfilePage = () => {
                       <input
                         type="text"
                         value={profileData.name}
+                        disabled={isDemo}
                         onChange={(e) => setProfileData({
                           ...profileData,
                           name: e.target.value
                         })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
                       />
                     </div>
 
@@ -376,11 +401,12 @@ const ProfilePage = () => {
                       <input
                         type="tel"
                         value={profileData.mobile}
+                        disabled={isDemo}
                         onChange={(e) => setProfileData({
                           ...profileData,
                           mobile: e.target.value
                         })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
                       />
                     </div>
                   </div>
@@ -729,18 +755,24 @@ const ProfilePage = () => {
                 </div>
 
                 <div className="space-y-6">
+                  {isDemo && (
+                    <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-sm text-amber-800">
+                      Password changes are disabled in Demo Mode. Create your own free account to manage login credentials.
+                    </div>
+                  )}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Current Password
                     </label>
                     <input
                       type="password"
+                      disabled={isDemo}
                       value={passwordData.currentPassword}
                       onChange={(e) => setPasswordData({
                         ...passwordData,
                         currentPassword: e.target.value
                       })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
                     />
                   </div>
 
@@ -750,12 +782,13 @@ const ProfilePage = () => {
                     </label>
                     <input
                       type="password"
+                      disabled={isDemo}
                       value={passwordData.newPassword}
                       onChange={(e) => setPasswordData({
                         ...passwordData,
                         newPassword: e.target.value
                       })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
                     />
                   </div>
 
@@ -765,16 +798,17 @@ const ProfilePage = () => {
                     </label>
                     <input
                       type="password"
+                      disabled={isDemo}
                       value={passwordData.confirmPassword}
                       onChange={(e) => setPasswordData({
                         ...passwordData,
                         confirmPassword: e.target.value
                       })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500"
                     />
                   </div>
 
-                  <Button onClick={changePassword} loading={loading}>
+                  <Button onClick={changePassword} loading={loading} disabled={isDemo}>
                     <Lock className="w-5 h-5 mr-2" />
                     Change Password
                   </Button>
